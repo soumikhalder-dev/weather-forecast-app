@@ -1,0 +1,234 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080d1c">
+<title>Weatherly | Weather Forecast</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ font-family:Arial,sans-serif;
+ background:#080d1c;
+ color:#f5f7ff;
+ min-height:100vh;
+ padding:25px 15px;
+}
+.container{max-width:950px;margin:auto}
+header{
+ display:flex;justify-content:space-between;
+ align-items:center;margin-bottom:30px;
+}
+.logo{font-size:25px;font-weight:bold;color:#8db9ff}
+.logo span{color:white}
+.location{color:#a8b5ce;font-size:13px}
+.search{
+ display:flex;gap:10px;margin-bottom:25px;
+}
+input{
+ flex:1;min-width:0;padding:15px;
+ border:1px solid #293752;border-radius:12px;
+ background:#111c32;color:white;font-size:15px;
+ outline:none;
+}
+button{
+ border:0;border-radius:12px;padding:0 20px;
+ background:#4388f5;color:white;font-weight:bold;
+ cursor:pointer;
+}
+button:hover{background:#286bd4}
+.card{
+ background:linear-gradient(135deg,#172744,#10192d);
+ border:1px solid #263956;
+ border-radius:20px;padding:25px;margin-bottom:18px;
+}
+.top{display:flex;justify-content:space-between;align-items:center}
+.city{font-size:23px;font-weight:bold}
+.date{color:#aab7d0;font-size:13px;margin-top:7px}
+.weather-icon{font-size:55px}
+.temp{font-size:65px;font-weight:bold;margin:18px 0 5px}
+.condition{color:#b6c6df;font-size:17px}
+.details{
+ display:grid;grid-template-columns:repeat(3,1fr);
+ gap:12px;margin-top:25px;
+}
+.detail{
+ background:#1d2d49;padding:17px;
+ border-radius:13px;
+}
+.detail small{color:#aabbd5}
+.detail h3{margin-top:10px;font-size:19px}
+.section-title{font-size:19px;margin:25px 0 15px}
+.forecast{
+ display:grid;grid-template-columns:repeat(5,1fr);
+ gap:10px;
+}
+.day{
+ text-align:center;background:#15233b;
+ padding:17px 5px;border-radius:14px;
+}
+.day p{font-size:13px;color:#aabbd5}
+.day .emoji{font-size:25px;margin:12px 0}
+.day strong{font-size:15px}
+.message{text-align:center;color:#aabbd5;padding:15px}
+footer{text-align:center;color:#75849f;font-size:12px;padding:25px}
+@media(max-width:550px){
+ .details{grid-template-columns:repeat(2,1fr)}
+ .forecast{grid-template-columns:repeat(2,1fr)}
+ .temp{font-size:55px}
+ header{align-items:flex-start}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+ <div class="logo">☁ Weather<span>ly</span></div>
+ <div class="location">LIVE WEATHER</div>
+</header>
+
+<div class="search">
+ <input id="cityInput" placeholder="Enter city name..." />
+ <button onclick="searchWeather()">Search</button>
+</div>
+
+<div id="result">
+ <div class="card message">
+  Search for a city to see its weather.
+ </div>
+</div>
+
+<footer>
+ Weatherly © 2027 | Powered by Open-Meteo
+</footer>
+
+</div>
+
+<script>
+const result = document.getElementById("result");
+
+function weatherInfo(code){
+ if(code===0)return ["☀️","Clear Sky"];
+ if(code<=2)return ["🌤️","Partly Cloudy"];
+ if(code===3)return ["☁️","Cloudy"];
+ if(code<=48)return ["🌫️","Foggy"];
+ if(code<=57)return ["🌦️","Drizzle"];
+ if(code<=67)return ["🌧️","Rainy"];
+ if(code<=77)return ["❄️","Snow"];
+ if(code<=82)return ["🌧️","Rain Showers"];
+ if(code<=86)return ["🌨️","Snow Showers"];
+ if(code>=95)return ["⛈️","Thunderstorm"];
+ return ["🌤️","Unknown"];
+}
+
+async function searchWeather(){
+ const city=document.getElementById("cityInput").value.trim();
+ if(!city){
+  result.innerHTML='<div class="card message">Please enter a city name.</div>';
+  return;
+ }
+
+ result.innerHTML='<div class="card message">Loading weather...</div>';
+
+ try{
+  const geo=await fetch(
+   "https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=en&format=json"
+  );
+  const geoData=await geo.json();
+
+  if(!geoData.results){
+   throw new Error("City not found. Try another name.");
+  }
+
+  const place=geoData.results[0];
+
+  const url="https://api.open-meteo.com/v1/forecast?latitude="+
+   place.latitude+"&longitude="+place.longitude+
+   "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"+
+   "&daily=weather_code,temperature_2m_max,temperature_2m_min"+
+   "&timezone=auto&forecast_days=5";
+
+  const response=await fetch(url);
+  const data=await response.json();
+
+  showWeather(place,data);
+
+ }catch(error){
+  result.innerHTML='<div class="card message">'+error.message+'</div>';
+ }
+}
+
+function showWeather(place,data){
+ const c=data.current;
+ const info=weatherInfo(c.weather_code);
+
+ const days=data.daily.time.map((date,i)=>{
+  const d=new Date(date+"T12:00:00");
+  const name=d.toLocaleDateString("en",{weekday:"short"});
+  const w=weatherInfo(data.daily.weather_code[i]);
+
+  return `
+   <div class="day">
+    <p>${name}</p>
+    <div class="emoji">${w[0]}</div>
+    <strong>${Math.round(data.daily.temperature_2m_max[i])}°</strong>
+    <p>${Math.round(data.daily.temperature_2m_min[i])}°</p>
+   </div>`;
+ }).join("");
+
+ result.innerHTML=`
+ <div class="card">
+  <div class="top">
+   <div>
+    <div class="city">📍 ${place.name}</div>
+    <div class="date">${place.admin1||""}, ${place.country}</div>
+   </div>
+   <div class="weather-icon">${info[0]}</div>
+  </div>
+
+  <div class="temp">${Math.round(c.temperature_2m)}°C</div>
+  <div class="condition">${info[1]}</div>
+
+  <div class="details">
+   <div class="detail">
+    <small>Feels Like</small>
+    <h3>${Math.round(c.apparent_temperature)}°C</h3>
+   </div>
+   <div class="detail">
+    <small>Humidity</small>
+    <h3>${c.relative_humidity_2m}%</h3>
+   </div>
+   <div class="detail">
+    <small>Wind Speed</small>
+    <h3>${c.wind_speed_10m} km/h</h3>
+   </div>
+   <div class="detail">
+    <small>Precipitation</small>
+    <h3>${c.precipitation} mm</h3>
+   </div>
+   <div class="detail">
+    <small>Day / Night</small>
+    <h3>${c.is_day?"Day ☀️":"Night 🌙"}</h3>
+   </div>
+   <div class="detail">
+    <small>Timezone</small>
+    <h3>${data.timezone}</h3>
+   </div>
+  </div>
+ </div>
+
+ <h2 class="section-title">5-Day Forecast</h2>
+ <div class="forecast">${days}</div>
+ `;
+}
+
+document.getElementById("cityInput").addEventListener("keydown",e=>{
+ if(e.key==="Enter")searchWeather();
+});
+</script>
+</body>
+</html>
